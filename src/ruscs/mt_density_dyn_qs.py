@@ -151,12 +151,12 @@ def mt_density_dynamic_qs(
             density_new_y = np.zeros(maxiter + 1)
             time_vector = np.zeros(maxiter + 1)
             density_y[0] = Ny / network_size
-            density_new_y[0] = Ny_new / network_size
+            density_new_y[0] = 0
 
             density_z = np.zeros(maxiter + 1)
             density_new_z = np.zeros(maxiter + 1)
             density_z[0] = Nz / network_size
-            density_new_z[0] = Nz / network_size
+            density_new_z[0] = 0
 
         while index < maxiter:
             # if show_prints:
@@ -222,11 +222,9 @@ def mt_density_dynamic_qs(
                 if return_timeseries:
                     density_y[index] = np.copy(Ny / network_size)
                     density_new_y[index] = np.copy(Ny_new / network_size)
-                    Ny_new = 0
                     time_vector[index] = np.copy(time)
                     density_z[index] = np.copy(Nz / network_size)
                     density_new_z[index] = np.copy(Nz_new / network_size)
-                    Nz_new = 0
 
                     if return_symbolic:
                         symbolic_y[index] = np.copy(active_y[:Ny])
@@ -243,6 +241,8 @@ def mt_density_dynamic_qs(
                             backup_active_y[k] = np.copy(active_y)
                             backup_My[k] = np.copy(My)
                             backup_active_z[k] = np.copy(active_z)
+                Nz_new = 0
+                Ny_new = 0
 
                 last_record_time += step_size
 

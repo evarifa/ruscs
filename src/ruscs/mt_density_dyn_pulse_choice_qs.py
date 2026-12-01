@@ -10,7 +10,6 @@ def add_new_spreaders(index, infected_vector_value_i, new_added, active_y, activ
     active_y = np.insert(active_y, Ny, infected_nodes)
     active_z = np.insert(active_z, [network_size], [0]*int(new_infected))
     Ny = Ny + int(new_infected)
-    Ny_new = int(new_infected)
     if use_always_infected:
         always_infected.update(infected_nodes)
     
@@ -38,7 +37,7 @@ def add_new_spreaders(index, infected_vector_value_i, new_added, active_y, activ
         backup_My[0] = np.copy(My)
         backup_active_z = np.zeros((M, network_size), dtype=int)
         backup_active_z[0] = np.copy(active_z)
-    return active_y, active_z, Ny, Ny_new, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added
+    return active_y, active_z, Ny, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added
 
    
 def mt_density_dynamic_qs_pulse_choice(
@@ -186,9 +185,11 @@ def mt_density_dynamic_qs_pulse_choice(
         ever_infected = set(infected)
         C = len(ever_infected) / network_size
         Ny = len(infected)
+        Ny_previous = Ny
         Ny_new = len(infected)
         My = sum(len(neighborz[i-1]) for i in infected)
         Nz = 0
+        Nz_previous = Nz
         Nz_new = 0
         time = 0.0
         last_record_time = 0.0
@@ -228,9 +229,9 @@ def mt_density_dynamic_qs_pulse_choice(
             filtered_density_y = np.zeros(maxiter + 1)
 
             density_y[0] = Ny / network_size
-            density_new_y[0] = Ny_new / network_size
+            density_new_y[0] = 0
             density_z[0] = Nz / network_size
-            density_new_z[0] = Nz / network_size
+            density_new_z[0] = 0
             filtered_density_y[0] = np.sum(active_y[:Ny] < 1001) / network_size
 
         index_new_connections = 0
@@ -254,7 +255,7 @@ def mt_density_dynamic_qs_pulse_choice(
             s = delta * Nz / dyn_R
             (
                 rn_index, Nz, Ny, My, inactive, active_z, 
-                active_y, ever_infected, Nz_new, Ny_new
+                active_y, ever_infected, _, _
             ) = mt_process_update_pulse(
                 rand,
                 rn_index,
@@ -273,8 +274,6 @@ def mt_density_dynamic_qs_pulse_choice(
                 My,
                 always_infected = always_infected,
                 use_always_infected = use_always_infected,
-                Nz_new = Nz_new,
-                Ny_new = Ny_new,
                 qs = qs
             )
             true_my = sum(len(neighborz[i-1]) for i in active_y[:Ny])
@@ -289,7 +288,6 @@ def mt_density_dynamic_qs_pulse_choice(
                 break
             if show_prints_process:
                 print("index: ", index)
-                print("Ny_new: ", Ny_new, " Nz_new: ", Nz_new)
                 print("Nx: ", len(inactive), " Ny: ", Ny, "My: ", My, " Nz: ", Nz)
                 
             # Save values for backup
@@ -309,6 +307,9 @@ def mt_density_dynamic_qs_pulse_choice(
             k = 0
             while time - last_record_time >= step_size:  # Save values inside computed time
                 index += 1
+                # Compute net change since last recording
+                Ny_new = Ny - Ny_previous
+                Nz_new = Nz - Nz_previous
                 first_infection_step = True
                 if index >= maxiter:
                     break  # Exit the loop if index exceeds maxiter
@@ -325,6 +326,8 @@ def mt_density_dynamic_qs_pulse_choice(
                     if return_symbolic:
                         symbolic_y[index] = np.copy(active_y[:Ny])
                         symbolic_z[index] = np.copy(active_z[:Nz])
+                Ny_previous = Ny
+                Nz_previous = Nz
                 ###
                 # Update density
                 if condition_infection_first_spreading: # Use only once
@@ -332,7 +335,7 @@ def mt_density_dynamic_qs_pulse_choice(
                         if show_prints:
                             print("Adding new spreaders, Ny: ", Ny)
                         time_first_backup_after_pulse = -1
-                        active_y, active_z, Ny, Ny_new, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
+                        active_y, active_z, Ny, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
                             index, sum(infected_vector), new_added, active_y, active_z, Ny, network_size, newconnections, index_new_connections, kmax_dynamic, kmax, neighborz, use_always_infected, always_infected, qs, M
                         )
                         first_infection_step = False
@@ -342,7 +345,7 @@ def mt_density_dynamic_qs_pulse_choice(
                         if show_prints:
                             print("Adding new spreaders")
                         time_first_backup_after_pulse = -1
-                        active_y, active_z, Ny, Ny_new, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
+                        active_y, active_z, Ny, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
                             index, infected_vector[index], new_added, active_y, active_z, Ny, network_size, newconnections, index_new_connections, kmax_dynamic, kmax, neighborz, use_always_infected, always_infected, qs, M
                         )
                         last_infected_index = index

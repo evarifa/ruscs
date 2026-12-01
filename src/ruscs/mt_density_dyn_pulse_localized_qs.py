@@ -255,10 +255,10 @@ def mt_density_dynamic_qs_pulse_loc(
         ever_infected = set(infected)
         C = len(ever_infected) / network_size
         Ny = len(infected)
-        Ny_new = len(infected)
+        Ny_previous = Ny
         My = sum(len(neighborz[i-1]) for i in infected)
         Nz = 0
-        Nz_new = 0
+        Nz_previous = Nz
         time = 0.0
         last_record_time = 0.0
         time_first_backup_before_pulse = -1
@@ -297,9 +297,9 @@ def mt_density_dynamic_qs_pulse_loc(
             filtered_density_y = np.zeros(maxiter + 1)
 
             density_y[0] = Ny / network_size
-            density_new_y[0] = Ny_new / network_size
+            density_new_y[0] = 0
             density_z[0] = Nz / network_size
-            density_new_z[0] = Nz / network_size
+            density_new_z[0] = 0
             filtered_density_y[0] = np.sum(active_y[:Ny] < 1001) / network_size
 
         index_new_connections = 0
@@ -377,6 +377,9 @@ def mt_density_dynamic_qs_pulse_loc(
             k = 0
             while time - last_record_time >= step_size:  # Save values inside computed time
                 index += 1
+                # Compute net change since last recording
+                Ny_new = Ny - Ny_previous
+                Nz_new = Nz - Nz_previous
                 first_infection_step = True
                 if index >= maxiter:
                     break  # Exit the loop if index exceeds maxiter
@@ -384,15 +387,17 @@ def mt_density_dynamic_qs_pulse_loc(
                     density_y[index] = np.copy(Ny / network_size)
                     density_new_y[index] = np.copy(Ny_new / network_size)
                     filtered_density_y[index] = np.sum(active_y[:Ny] < 1001) / network_size
-                    Ny_new = 0
                     time_vector[index] = np.copy(time)
                     density_z[index] = np.copy(Nz / network_size)
                     density_new_z[index] = np.copy(Nz_new / network_size)
-                    Nz_new = 0
 
                     if return_symbolic:
                         symbolic_y[index] = np.copy(active_y[:Ny])
                         symbolic_z[index] = np.copy(active_z[:Nz])
+                
+                # Update previous values for next recording interval
+                Ny_previous = Ny
+                Nz_previous = Nz
                 ###
                 # Update density
                 if condition_infection_first_spreading: # Use only once
@@ -405,9 +410,10 @@ def mt_density_dynamic_qs_pulse_loc(
                         total_new_infected = int(sum(infected_vector))
                         newconnections = generate_newconnections(total_new_infected, active_y, Ny, initial_nodes, network_size, kmax)
 
-                        active_y, active_z, Ny, Ny_new, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
+                        active_y, active_z, Ny, _, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
                             index, sum(infected_vector), new_added, active_y, active_z, Ny, network_size, newconnections, index_new_connections, kmax_dynamic, kmax, neighborz, use_always_infected, always_infected, qs, M
                         )
+                        Ny_previous = Ny
                         first_infection_step = False
                         last_infected_index = index
                 else:
@@ -419,9 +425,10 @@ def mt_density_dynamic_qs_pulse_loc(
 
                         newconnections = generate_newconnections(infected_vector[index], active_y, Ny, initial_nodes, network_size, kmax, newconnections = copy.deepcopy(newconnections))
 
-                        active_y, active_z, Ny, Ny_new, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
+                        active_y, active_z, Ny, _, network_size, index_new_connections, kmax_dynamic, My, index_backup, backup_active_y, backup_My, backup_active_z, new_added = add_new_spreaders(
                             index, infected_vector[index], new_added, active_y, active_z, Ny, network_size, copy.deepcopy(newconnections), index_new_connections, kmax_dynamic, kmax, neighborz, use_always_infected, always_infected, qs, M
                         )
+                        Ny_previous = Ny
                         last_infected_index = index
                         
                         first_infection_step = False
